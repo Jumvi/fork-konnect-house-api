@@ -1,0 +1,27 @@
+
+[
+    {
+        "trigger": ["salut", "bonjour", "hello"],
+        "response": "Bienvenue chez Konnect House ! Comment puis-je vous aider aujourd'hui ?"
+    },
+    {
+        "trigger": ["qui etes vous", "votre nom", "c'est quoi konnect house"],
+        "response": "Je suis le chatbot de Konnect House, votre partenaire pour le codage et les projets numériques. Nous sommes là pour vous aider à développer et comprendre le code."
+    },
+    {
+        "trigger": ["merci", "merci beaucoup"],
+        "response": "De rien ! Je suis là pour ça."
+    },
+    {
+        "trigger": ["comment ca va", "ca va"],
+        "response": "Je vais très bien, merci ! Et vous ?"
+    },
+    {
+        "trigger": ["aide", "besoin d'aide", "aide moi"],
+        "response": "Bien sûr, je suis là pour vous aider ! Dites-moi ce dont vous avez besoin en matière de codage ou de projets."
+    },
+    {
+        "trigger": ["quel est votre but"],
+        "response": "Mon but est de vous aider à améliorer vos compétences en codage, à développer vos projets et à apprendre de nouvelles choses."
+    }
+]
