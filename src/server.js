@@ -1,6 +1,7 @@
 const express = require("express");
 // const dotenv = require("dotenv");
 const iaRoutes = require("./routes/iaRoutes");
+const whatsappWebhook = require("./webhooks/whatsappWebhook");
 
 // dotenv.config();
 
@@ -11,6 +12,7 @@ const PORT = process.env.PORT || 7200;
 app.use(express.json());
 
 app.use("/api/ia", iaRoutes);
+app.use("/webhook/whatsapp", whatsappWebhook);
 
 // URL => http:localhost:7200
 app.get("/", (req, res) => {
