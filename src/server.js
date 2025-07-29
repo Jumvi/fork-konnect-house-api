@@ -1,9 +1,9 @@
 const express = require("express");
-// const dotenv = require("dotenv");
+const dotenv = require("dotenv");
 const iaRoutes = require("./routes/iaRoutes");
 const whatsappWebhook = require("./webhooks/whatsappWebhook");
 
-// dotenv.config();
+dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 7200;
@@ -20,7 +20,8 @@ app.get("/", (req, res) => {
 });
 
 // Démarre le serveur
-app.listen(PORT, () => {
-    console.log(`Serveur démarré sur le port ${PORT}`);
-    console.log(`Accédez à http://localhost:${PORT}`);
-});
+// app.listen(PORT, () => {
+//     console.log(`Serveur démarré sur le port ${PORT}`);
+//     console.log(`Accédez à http://localhost:${PORT}`);
+// });
+module.exports = app;
