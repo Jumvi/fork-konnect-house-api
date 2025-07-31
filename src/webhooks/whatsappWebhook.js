@@ -20,35 +20,83 @@ router.get("/", (req, res) => {
 });
 
 // Réception des messages entrants
+// router.post("/", async (req, res) => {
+//     const body = req.body;
+
+//     if (body.object) {
+//         const entry = body.entry?.[0];
+//         const change = entry?.changes?.[0];
+//         const messageData = change?.value?.messages?.[0];
+
+//         if (messageData && messageData.text) {
+//             const senderPhone = messageData.from;
+//             const userMessage = messageData.text.body;
+
+//             // Utilisation de ton contrôleur IA
+//             const fakeReq = { body: { message: userMessage } };
+//             const fakeRes = {
+//                 status: () => ({ json: (data) => data }),
+//             };
+
+//             const response = await converseWithIA(fakeReq, fakeRes);
+//             const botMessage = response.response;
+
+//             // Envoi du message via WhatsApp
+//             await sendWhatsAppMessage(senderPhone, botMessage);
+//         }
+
+//         return res.sendStatus(200);
+//     } else {
+//         return res.sendStatus(404);
+//     }
+// });
+
+// module.exports = router;
+
 router.post("/", async (req, res) => {
-    const body = req.body;
+    try {
+        const body = req.body;
 
-    if (body.object) {
-        const entry = body.entry?.[0];
-        const change = entry?.changes?.[0];
-        const messageData = change?.value?.messages?.[0];
+        console.log("Webhook reçu :", JSON.stringify(body, null, 2));
 
-        if (messageData && messageData.text) {
-            const senderPhone = messageData.from;
-            const userMessage = messageData.text.body;
+        if (body.object) {
+            const entry = body.entry?.[0];
+            const change = entry?.changes?.[0];
+            const messageData = change?.value?.messages?.[0];
 
-            // Utilisation de ton contrôleur IA
-            const fakeReq = { body: { message: userMessage } };
-            const fakeRes = {
-                status: () => ({ json: (data) => data }),
-            };
+            if (messageData && messageData.text) {
+                const senderPhone = messageData.from;
+                const userMessage = messageData.text.body;
 
-            const response = await converseWithIA(fakeReq, fakeRes);
-            const botMessage = response.response;
+                console.log("Message de :", senderPhone);
+                console.log("Contenu :", userMessage);
 
-            // Envoi du message via WhatsApp
-            await sendWhatsAppMessage(senderPhone, botMessage);
+                // Fake request/response pour l'IA
+                const fakeReq = { body: { message: userMessage } };
+                const fakeRes = {
+                    status: () => ({
+                        json: (data) => data,
+                    }),
+                };
+
+                const response = await converseWithIA(fakeReq, fakeRes);
+                const botMessage = response?.response;
+
+                console.log("🤖 Réponse IA :", botMessage);
+
+                await sendWhatsAppMessage(senderPhone, botMessage);
+            } else {
+                console.log("Aucun message texte trouvé.");
+            }
+
+            return res.sendStatus(200);
+        } else {
+            console.log("Structure inattendue du webhook.");
+            return res.sendStatus(404);
         }
-
-        return res.sendStatus(200);
-    } else {
-        return res.sendStatus(404);
+    } catch (error) {
+        console.error("Erreur dans le webhook :", error);
+        return res.sendStatus(500);
     }
 });
-
 module.exports = router;
