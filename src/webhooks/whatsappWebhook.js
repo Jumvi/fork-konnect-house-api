@@ -5,19 +5,19 @@ const { converseWithIA } = require("../controllers/iaController");
 const { sendWhatsAppMessage } = require("../services/whatsappService");
 
 // Vérification du webhook
-router.get("/", (req, res) => {
-    const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
-    const mode = req.query["hub.mode"];
-    const token = req.query["hub.verify_token"];
-    const challenge = req.query["hub.challenge"];
+// router.get("/", (req, res) => {
+//     const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
+//     const mode = req.query["hub.mode"];
+//     const token = req.query["hub.verify_token"];
+//     const challenge = req.query["hub.challenge"];
 
-    if (mode && token && mode === "subscribe" && token === verifyToken) {
-        console.log("Webhook vérifié");
-        return res.status(200).send(challenge);
-    } else {
-        return res.sendStatus(403);
-    }
-});
+//     if (mode && token && mode === "subscribe" && token === verifyToken) {
+//         console.log("Webhook vérifié");
+//         return res.status(200).send(challenge);
+//     } else {
+//         return res.sendStatus(403);
+//     }
+// });
 
 // Réception des messages entrants
 // router.post("/", async (req, res) => {
@@ -53,6 +53,24 @@ router.get("/", (req, res) => {
 
 // module.exports = router;
 
+router.get("/", (req, res) => {
+    const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
+    const mode = req.query["hub.mode"];
+    const token = req.query["hub.verify_token"];
+    const challenge = req.query["hub.challenge"];
+
+    // Affichez les valeurs pour un diagnostic précis
+    console.log("Jeton Vercel (verifyToken) :", verifyToken);
+    console.log("Jeton reçu de la requête (token) :", token);
+
+    if (mode && token && mode === "subscribe" && token === verifyToken) {
+        console.log("Webhook vérifié !");
+        return res.status(200).send(challenge);
+    } else {
+        console.log("Webhook non vérifié : les jetons ne correspondent pas.");
+        return res.sendStatus(403);
+    }
+});
 router.post("/", async (req, res) => {
     try {
         const body = req.body;
