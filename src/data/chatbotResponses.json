@@ -1,27 +1,34 @@
-
 [
-    {
-        "trigger": ["salut", "bonjour", "hello"],
-        "response": "Bienvenue chez Konnect House ! Comment puis-je vous aider aujourd'hui ?"
-    },
-    {
-        "trigger": ["qui etes vous", "votre nom", "c'est quoi konnect house"],
-        "response": "Je suis le chatbot de Konnect House, votre partenaire pour le codage et les projets numériques. Nous sommes là pour vous aider à développer et comprendre le code."
-    },
-    {
-        "trigger": ["merci", "merci beaucoup"],
-        "response": "De rien ! Je suis là pour ça."
-    },
-    {
-        "trigger": ["comment ca va", "ca va"],
-        "response": "Je vais très bien, merci ! Et vous ?"
-    },
-    {
-        "trigger": ["aide", "besoin d'aide", "aide moi"],
-        "response": "Bien sûr, je suis là pour vous aider ! Dites-moi ce dont vous avez besoin en matière de codage ou de projets."
-    },
-    {
-        "trigger": ["quel est votre but"],
-        "response": "Mon but est de vous aider à améliorer vos compétences en codage, à développer vos projets et à apprendre de nouvelles choses."
-    }
+  {
+    "trigger": ["salut", "bonjour", "hello"],
+    "response": "Bienvenue chez Konnect House ! Comment puis-je vous aider aujourd'hui ?"
+  },
+  {
+    "trigger": ["je cherche une maison", "trouver une maison", "je veux louer", "je veux acheter une maison"],
+    "response": "Parfait ! Pour mieux vous aider, pouvez-vous préciser la ville, le type de bien (maison, appartement...) et votre budget ?"
+  },
+  {
+    "trigger": ["oui", "d'accord", "je veux"],
+    "response": "Très bien ! Je suis à l'écoute. Donnez-moi les détails de ce que vous recherchez."
+  },
+  {
+    "trigger": ["quel type de maison avez-vous", "types de maisons", "vous proposez quoi"],
+    "response": "Nous proposons des appartements, maisons, villas et studios à louer ou à vendre dans plusieurs villes. Quel est votre besoin ?"
+  },
+  {
+    "trigger": ["avez-vous une maison à kinshasa", "maison à lubumbashi", "maison à kolwezi"],
+    "response": "Oui, nous avons plusieurs offres dans cette ville. Souhaitez-vous les voir ?"
+  },
+  {
+    "trigger": ["merci", "merci beaucoup"],
+    "response": "Avec plaisir ! Si vous avez d'autres questions, je suis là."
+  },
+  {
+    "trigger": ["au revoir", "bye"],
+    "response": "À très bientôt chez Konnect House !"
+  },
+  {
+    "trigger": ["contact", "numero", "email"],
+    "response": "Vous pouvez nous contacter au +243 821 616 193 ou par email à contact@konnect-house.com."
+  }
 ]
