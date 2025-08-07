@@ -68,6 +68,8 @@
 // };
 
 // controllers/iaController.js
+
+// controllers/iaController.js
 const User = require("../models/User");
 const House = require("../models/House");
 const Log = require("../models/Log");
@@ -82,17 +84,17 @@ const BOT_STATES = {
     AWAITING_TYPE: "AWAITING_TYPE",
     DISPLAYING_RESULTS: "DISPLAYING_RESULTS",
     AWAITING_INTEREST: "AWAITING_INTEREST",
-    // Ajoutez d'autres états pour "Mettre votre logement" plus tard
-    PUT_HOUSE_START: "PUT_HOUSE_START",
-    // ...
+    PUT_HOUSE_START: "PUT_HOUSE_START", // Ajoutez d'autres états pour "Mettre votre logement"
 };
 
-async function handleBotMessage(userPhoneNumber, userMessage) {
+// Renommé et simplifié pour retourner la réponse du bot sous forme de string
+async function getBotResponseForWhatsapp(userPhoneNumber, userMessage) {
     let botResponse = "";
     let user = await User.findOne({ phoneNumber: userPhoneNumber });
 
-    // Si c'est un nouvel utilisateur ou que l'état est "START", initialisons la conversation
+    // Si c'est un nouvel utilisateur ou que l'état est "START" (ce qui signifie un redémarrage ou le tout premier message)
     if (!user || user.currentState === BOT_STATES.START) {
+        // Crée ou met à jour l'utilisateur pour l'état initial
         user = await User.findOneAndUpdate(
             { phoneNumber: userPhoneNumber },
             {
@@ -102,19 +104,29 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
                     lastSearchResults: [],
                 },
             },
-            { upsert: true, new: true } // Crée l'utilisateur s'il n'existe pas
+            { upsert: true, new: true, setDefaultsOnInsert: true } // setDefaultsOnInsert est important pour les nouveaux documents
         );
         botResponse =
             "🏡 Bienvenue chez KonnectHouse, votre service de recherche de maison !\n\nChoisissez une option :\n1. 🔍 Rechercher une maison\n2. 🏠 Mettre votre logement";
-        return botResponse;
+
+        await user.save(); // Sauvegarde l'état initial
+        await Log.create({
+            level: "info",
+            message: `User ${userPhoneNumber} initiated conversation. State: ${user.currentState}`,
+            meta: { userId: user._id, userState: user.currentState },
+        });
+        return botResponse; // Retourne le message de bienvenue immédiatement
     }
+
+    // Normalisation du message utilisateur pour faciliter la comparaison
+    const normalizedUserMessage = userMessage.toLowerCase().trim();
 
     // Logique basée sur l'état actuel de l'utilisateur
     switch (user.currentState) {
         case BOT_STATES.AWAITING_MAIN_MENU_CHOICE:
             if (
-                userMessage.includes("1") ||
-                userMessage.toLowerCase().includes("rechercher")
+                normalizedUserMessage.includes("1") ||
+                normalizedUserMessage.includes("rechercher")
             ) {
                 user.currentState = BOT_STATES.AWAITING_DURATION;
                 user.searchCriteria = {}; // Réinitialise les critères de recherche
@@ -122,13 +134,12 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
                 botResponse =
                     "📍 D'accord, vous cherchez une maison à Kinshasa (RDC). Pour quelle durée souhaitez-vous louer ?\n\nChoisissez parmi :\n🕐 24h (Une journée)\n📆 Quelques jours\n📅 Des mois";
             } else if (
-                userMessage.includes("2") ||
-                userMessage.toLowerCase().includes("mettre")
+                normalizedUserMessage.includes("2") ||
+                normalizedUserMessage.includes("mettre")
             ) {
                 user.currentState = BOT_STATES.PUT_HOUSE_START;
                 botResponse =
                     "🏠 Super ! Pour mettre votre logement en ligne, veuillez décrire votre bien (type, commune, prix, nombre de chambres, etc.). Nous vous guiderons pas à pas.";
-                // Ici, vous devrez implémenter le workflow pour "Mettre votre logement"
             } else {
                 botResponse =
                     "Désolé, je n'ai pas compris votre choix. Veuillez choisir '1' pour rechercher ou '2' pour mettre un logement.";
@@ -136,26 +147,25 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
             break;
 
         case BOT_STATES.AWAITING_DURATION:
-            const durationLower = userMessage.toLowerCase();
             if (
-                durationLower.includes("24h") ||
-                durationLower.includes("journée")
+                normalizedUserMessage.includes("24h") ||
+                normalizedUserMessage.includes("journée")
             ) {
                 user.searchCriteria.duration = "24h";
                 user.currentState = BOT_STATES.AWAITING_COMMUNE;
                 botResponse =
                     "🌍 Ok pour une journée. Dans quelle commune de Kinshasa cherchez-vous une maison ?\n\nSuggestions : Gombe, Ngaliema, Masina, Limete...";
             } else if (
-                durationLower.includes("quelques jours") ||
-                durationLower.includes("jours")
+                normalizedUserMessage.includes("quelques jours") ||
+                normalizedUserMessage.includes("jours")
             ) {
                 user.searchCriteria.duration = "Quelques jours";
                 user.currentState = BOT_STATES.AWAITING_COMMUNE;
                 botResponse =
                     "🌍 Ok pour quelques jours. Dans quelle commune de Kinshasa cherchez-vous une maison ?\n\nSuggestions : Gombe, Ngaliema, Masina, Limete...";
             } else if (
-                durationLower.includes("mois") ||
-                durationLower.includes("des mois")
+                normalizedUserMessage.includes("mois") ||
+                normalizedUserMessage.includes("des mois")
             ) {
                 user.searchCriteria.duration = "Des mois";
                 user.currentState = BOT_STATES.AWAITING_COMMUNE;
@@ -168,9 +178,8 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
             break;
 
         case BOT_STATES.AWAITING_COMMUNE:
-            if (userMessage.length > 2) {
-                // Minimum 3 caractères pour une commune
-                user.searchCriteria.commune = userMessage.trim();
+            if (normalizedUserMessage.length > 2) {
+                user.searchCriteria.commune = normalizedUserMessage;
                 user.currentState = BOT_STATES.AWAITING_PRICE;
                 botResponse = `💰 Quelle est la tranche de prix souhaitée pour un logement à ${user.searchCriteria.commune} ? (Ex: 250, 400, 1000)`;
             } else {
@@ -180,7 +189,7 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
             break;
 
         case BOT_STATES.AWAITING_PRICE:
-            const price = parseFloat(userMessage);
+            const price = parseFloat(normalizedUserMessage);
             if (!isNaN(price) && price > 0) {
                 user.searchCriteria.price = price;
                 user.currentState = BOT_STATES.AWAITING_TYPE;
@@ -193,33 +202,37 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
 
         case BOT_STATES.AWAITING_TYPE:
             let houseType = "";
-            const typeLower = userMessage.toLowerCase();
-            if (typeLower.includes("1") || typeLower.includes("appartement")) {
+            if (
+                normalizedUserMessage.includes("1") ||
+                normalizedUserMessage.includes("appartement")
+            ) {
                 houseType = "Appartement";
             } else if (
-                typeLower.includes("2") ||
-                typeLower.includes("maison de passage") ||
-                typeLower.includes("meublée")
+                normalizedUserMessage.includes("2") ||
+                normalizedUserMessage.includes("maison de passage") ||
+                normalizedUserMessage.includes("meublée")
             ) {
                 houseType = "Maison de passage (meublée)";
             } else if (
-                typeLower.includes("3") ||
-                typeLower.includes("maison à louer") ||
-                typeLower.includes("résidence")
+                normalizedUserMessage.includes("3") ||
+                normalizedUserMessage.includes("maison à louer") ||
+                normalizedUserMessage.includes("résidence")
             ) {
                 houseType = "Maison à louer (résidence)";
-            } else if (typeLower.includes("4") || typeLower.includes("hôtel")) {
+            } else if (
+                normalizedUserMessage.includes("4") ||
+                normalizedUserMessage.includes("hôtel")
+            ) {
                 houseType = "Hôtel";
             } else {
                 botResponse =
                     "Veuillez choisir un type de bien valide : 'Appartement', 'Maison de passage', 'Maison à louer' ou 'Hôtel'.";
-                break; // Ne pas avancer l'état si l'entrée est invalide
+                break;
             }
 
             user.searchCriteria.type = houseType;
             user.currentState = BOT_STATES.DISPLAYING_RESULTS;
 
-            // Déterminer la tranche de prix pour la recherche
             let priceRangeFilter = "";
             if (user.searchCriteria.price < 200) {
                 priceRangeFilter = "Moins de 200$";
@@ -232,30 +245,26 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
                 priceRangeFilter = "Plus de 500$";
             }
 
-            // Effectuer la recherche dans la base de données
             const query = {
                 country: "République Démocratique du Congo",
                 city: "Kinshasa",
                 duration: user.searchCriteria.duration,
-                commune: new RegExp(user.searchCriteria.commune, "i"), // Recherche insensible à la casse
+                commune: new RegExp(user.searchCriteria.commune, "i"),
                 priceRange: priceRangeFilter,
                 type: user.searchCriteria.type,
                 isAvailable: true,
             };
 
-            const foundHouses = await House.find(query).limit(5); // Limiter le nombre de résultats
+            const foundHouses = await House.find(query).limit(5);
 
             if (foundHouses.length > 0) {
                 let resultsMessage = `🔍 Voici les ${user.searchCriteria.type}s disponibles à ${user.searchCriteria.commune} pour ${user.searchCriteria.duration} dans la tranche de ${priceRangeFilter} :\n\n`;
-                user.lastSearchResults = []; // Réinitialiser avant d'ajouter de nouveaux résultats
+                user.lastSearchResults = [];
 
                 foundHouses.forEach((house, index) => {
-                    const ref = `KH-${house.type
-                        .substring(0, 3)
-                        .toUpperCase()}-${String(index + 1).padStart(3, "0")}`; // Génère une réf simple
                     resultsMessage += `${index + 1}. ${
                         house.description
-                    } (Prix: ${house.price}$)\nRef: ${house.reference}\n\n`; // Utiliser la ref de la DB
+                    } (Prix: ${house.price}$)\nRef: ${house.reference}\n\n`;
                     user.lastSearchResults.push({
                         houseId: house._id,
                         reference: house.reference,
@@ -265,17 +274,16 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
                 botResponse =
                     resultsMessage +
                     "\nQuel logement vous intéresse ? Veuillez saisir sa référence (ex: KH-APT-001) si vous souhaitez en savoir plus ou 'menu' pour revenir au menu principal.";
-                user.currentState = BOT_STATES.AWAITING_INTEREST; // Passe à l'état de confirmation
+                user.currentState = BOT_STATES.AWAITING_INTEREST;
             } else {
                 botResponse =
                     "Désolé, nous n'avons trouvé aucun logement correspondant à vos critères.\nSouhaitez-vous :\n1. Refaire une recherche\n2. Revenir au menu principal";
-                user.currentState = BOT_STATES.AWAITING_MAIN_MENU_CHOICE; // Propose de revenir au menu
+                user.currentState = BOT_STATES.AWAITING_MAIN_MENU_CHOICE;
             }
             break;
 
         case BOT_STATES.AWAITING_INTEREST:
-            const interestedRef = userMessage.trim().toUpperCase();
-            // Vérifier si la référence est valide et correspond à un logement affiché précédemment
+            const interestedRef = normalizedUserMessage.toUpperCase();
             const foundInLastResults = user.lastSearchResults.find(
                 (item) => item.reference === interestedRef
             );
@@ -285,16 +293,14 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
                     foundInLastResults.houseId
                 );
                 if (selectedHouse) {
-                    // Ici, vous pouvez formuler le message de contact
                     botResponse = `Excellent choix ! Vous êtes intéressé(e) par le logement "${selectedHouse.description}" (Ref: ${selectedHouse.reference}).\n\nUn membre de notre équipe vous contactera sous peu pour vous fournir plus de détails et organiser une éventuelle visite. Veuillez laisser votre numéro de téléphone ou votre adresse e-mail si vous souhaitez être contacté(e) plus rapidement, ou notre équipe utilisera votre numéro WhatsApp.`;
-                    // Après avoir géré l'intérêt, on peut ramener l'utilisateur au début ou proposer d'autres actions
                     user.currentState = BOT_STATES.START; // Réinitialise l'état pour une nouvelle interaction
                 } else {
                     botResponse =
                         "Désolé, je n'ai pas pu trouver les détails de ce logement. La référence est peut-être ancienne. Veuillez refaire une recherche ou saisir 'menu' pour revenir au menu principal.";
-                    user.currentState = BOT_STATES.AWAITING_MAIN_MENU_CHOICE; // Revenir au menu principal
+                    user.currentState = BOT_STATES.AWAITING_MAIN_MENU_CHOICE;
                 }
-            } else if (userMessage.toLowerCase() === "menu") {
+            } else if (normalizedUserMessage === "menu") {
                 user.currentState = BOT_STATES.START;
                 botResponse =
                     "🏡 Bienvenue chez KonnectHouse, votre service de recherche de maison !\n\nChoisissez une option :\n1. 🔍 Rechercher une maison\n2. 🏠 Mettre votre logement";
@@ -305,12 +311,11 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
             break;
 
         case BOT_STATES.PUT_HOUSE_START:
-            // Logique pour "Mettre votre logement"
+            // Pour l'instant, juste un message et on revient au début
             botResponse =
                 "Merci pour les informations initiales. Nous allons commencer à collecter les détails de votre logement. Veuillez me donner le type de bien (Appartement, Maison, Hôtel) :";
-            // L'état devrait passer à AWAITING_PUT_HOUSE_TYPE ou similaire
-            // user.currentState = BOT_STATES.AWAITING_PUT_HOUSE_TYPE;
-            user.currentState = BOT_STATES.START; // Pour l'instant, juste un message et on revient au début
+            // L'état devrait passer à AWAITING_PUT_HOUSE_TYPE ou similaire, mais pour l'exemple, revenons à START
+            user.currentState = BOT_STATES.START;
             break;
 
         default:
@@ -323,34 +328,42 @@ async function handleBotMessage(userPhoneNumber, userMessage) {
     await user.save(); // Sauvegarde l'état mis à jour de l'utilisateur
     await Log.create({
         level: "info",
-        message: `User ${userPhoneNumber} in state ${user.currentState}, replied: ${botResponse}`,
-        meta: { userId: user._id, userState: user.currentState },
+        message: `User ${userPhoneNumber} in state ${user.currentState}, bot replied: ${botResponse}`,
+        meta: {
+            userId: user._id,
+            userState: user.currentState,
+            userMessage: userMessage,
+        },
     });
 
     return botResponse;
 }
 
+// Cette fonction est désormais juste un "wrapper" pour le webhook WhatsApp
 exports.converseWithIA = async (req, res) => {
-    const { message, from } = req.body; // Supposons que 'from' contient le numéro de l'expéditeur
+    // Dans ce contexte, req.body.message et req.body.from sont déjà disponibles.
+    // L'argument 'res' n'est plus utilisé ici pour envoyer la réponse HTTP, car cela se fera dans le webhook.
+    const { message, from } = req.body;
     try {
-        const botResponse = await handleBotMessage(from, message);
-        res.status(200).json({ response: botResponse });
+        // Appelle la logique principale du bot qui retourne la réponse en chaîne de caractères
+        const botResponse = await getBotResponseForWhatsapp(from, message);
+        // Nous ne renvoyons PAS de res.json() ici. La réponse est juste retournée.
+        return botResponse;
     } catch (error) {
-        console.error("Erreur dans converseWithIA :", error);
+        console.error(
+            "Erreur dans converseWithIA (getBotResponseForWhatsapp) :",
+            error
+        );
         await Log.create({
             level: "error",
-            message: "Erreur dans converseWithIA",
+            message: "Erreur lors de la récupération de la réponse du bot",
             meta: {
                 error: error.message,
                 stack: error.stack,
                 requestBody: req.body,
             },
         });
-        res.status(500).json({
-            response: "Désolé, une erreur interne est survenue.",
-        });
+        // En cas d'erreur grave, renvoie un message d'erreur générique
+        return "Désolé, une erreur interne est survenue lors du traitement de votre demande.";
     }
 };
-
-// Nous n'avons plus besoin de getBotResponse tel quel, la logique est dans handleBotMessage
-// exports.getBotResponse = getBotResponse; // Ceci est obsolète pour la nouvelle logique

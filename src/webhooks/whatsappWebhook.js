@@ -174,20 +174,18 @@
 // webhooks/whatsappWebhook.js
 const express = require("express");
 const router = express.Router();
-const { converseWithIA } = require("../controllers/iaController"); // Importe la nouvelle fonction de gestion de conversation
+// Importe la fonction principale qui gère la logique du bot et retourne la réponse
+const { converseWithIA } = require("../controllers/iaController"); // C'est maintenant une fonction qui retourne la string de réponse
 const { sendWhatsAppMessage } = require("../services/whatsappService");
-const User = require("../models/User"); // Importe le modèle User
-const Message = require("../models/Message"); // Importe le modèle Message
-const Log = require("../models/Log"); // Importe le modèle Log
+const User = require("../models/User");
+const Message = require("../models/Message");
+const Log = require("../models/Log");
 
 router.get("/", (req, res) => {
     const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN;
     const mode = req.query["hub.mode"];
     const token = req.query["hub.verify_token"];
     const challenge = req.query["hub.challenge"];
-
-    console.log("Jeton Vercel (verifyToken) :", verifyToken);
-    console.log("Jeton reçu de la requête (token) :", token);
 
     if (mode && token && mode === "subscribe" && token === verifyToken) {
         console.log("Webhook vérifié !");
@@ -207,64 +205,77 @@ router.post("/", async (req, res) => {
         if (body.object) {
             const entry = body.entry?.[0];
             const change = entry?.changes?.[0];
-            const messageData = change?.value?.messages?.[0];
+            const messageData = change?.value?.messages?.[0]; // Prend le premier message
 
+            // Ajout de la gestion pour les "button" ou "list_reply" si nécessaire
+            let userMessageText = "";
             if (messageData && messageData.text) {
-                const senderPhone = messageData.from;
-                const userMessage = messageData.text.body;
-
-                console.log("Message de :", senderPhone);
-                console.log("Contenu :", userMessage);
-
-                // Enregistrons ou trouvons l'utilisateur
-                let user = await User.findOne({ phoneNumber: senderPhone });
-                if (!user) {
-                    user = await User.create({ phoneNumber: senderPhone });
-                    console.log(
-                        `Nouvel utilisateur enregistré : ${user.phoneNumber}`
-                    );
-                }
-
-                // Enregistrons le message de l'utilisateur
-                await Message.create({
-                    sender: senderPhone,
-                    message: userMessage,
-                    isFromUser: true,
-                });
-
-                // Appelons la nouvelle fonction de gestion de conversation
-                // On passe le numéro de téléphone et le message utilisateur à converseWithIA
-                const botResponse = await converseWithIA(
-                    {
-                        body: { from: senderPhone, message: userMessage },
-                    },
-                    res
-                ); // On passe res car converseWithIA l'utilise pour la réponse HTTP
-
-                console.log("🤖 Réponse IA :", botResponse);
-
-                // Enregistrons la réponse du bot
-                if (botResponse) {
-                    await Message.create({
-                        sender: "bot", // ou l'ID de ton bot
-                        message: botResponse,
-                        isFromUser: false,
-                    });
-
-                    // Envoyons le message WhatsApp
-                    await sendWhatsAppMessage(senderPhone, botResponse);
-                }
+                userMessageText = messageData.text.body;
+            } else if (messageData && messageData.button) {
+                // Gère les clics sur les boutons
+                userMessageText =
+                    messageData.button.text || messageData.button.payload; // Peut être le texte du bouton ou une payload
+            } else if (
+                messageData &&
+                messageData.interactive &&
+                messageData.interactive.list_reply
+            ) {
+                userMessageText =
+                    messageData.interactive.list_reply.title ||
+                    messageData.interactive.list_reply.id;
             } else {
                 console.log(
-                    "Aucun message texte trouvé ou type de message non géré."
+                    "Aucun message texte, bouton ou réponse de liste trouvé."
                 );
-                // Gérer les autres types de messages (images, vidéos, localisations, etc.)
+                // Répondez avec 200 OK même si le message n'est pas géré pour éviter les retransmissions par WhatsApp
+                return res.sendStatus(200);
             }
 
+            const senderPhone = messageData.from;
+
+            console.log("Message de :", senderPhone);
+            console.log("Contenu :", userMessageText);
+
+            // Enregistrons ou trouvons l'utilisateur
+            let user = await User.findOne({ phoneNumber: senderPhone });
+            if (!user) {
+                user = await User.create({ phoneNumber: senderPhone });
+                console.log(
+                    `Nouvel utilisateur enregistré : ${user.phoneNumber}`
+                );
+            }
+
+            // Enregistrons le message de l'utilisateur
+            await Message.create({
+                sender: senderPhone,
+                message: userMessageText,
+                isFromUser: true,
+            });
+
+            // Appelle la logique principale du bot. converseWithIA est maintenant la fonction qui renvoie la réponse textuelle.
+            const botResponseText = await converseWithIA({
+                body: { from: senderPhone, message: userMessageText },
+            });
+
+            console.log("🤖 Réponse IA :", botResponseText);
+
+            // Enregistrons la réponse du bot
+            if (botResponseText) {
+                await Message.create({
+                    sender: "bot",
+                    message: botResponseText,
+                    isFromUser: false,
+                });
+
+                // Envoyons le message WhatsApp
+                await sendWhatsAppMessage(senderPhone, botResponseText);
+            }
+
+            // Important : Envoyez la réponse 200 OK UNE SEULE FOIS, après que tout le traitement est terminé.
             return res.sendStatus(200);
         } else {
             console.log("Structure inattendue du webhook.");
-            return res.sendStatus(404);
+            return res.sendStatus(404); // Ou 200 si vous voulez juste accuser réception
         }
     } catch (error) {
         console.error("Erreur dans le webhook :", error);
@@ -273,6 +284,7 @@ router.post("/", async (req, res) => {
             message: "Erreur dans le webhook",
             meta: { error: error.message, stack: error.stack, body: req.body },
         });
+        // En cas d'erreur, envoyez une réponse d'erreur HTTP.
         return res.sendStatus(500);
     }
 });
