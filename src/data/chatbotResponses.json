@@ -1,7 +1,7 @@
 [
   {
     "trigger": ["salut", "bonjour", "hello"],
-    "response": "Bienvenue chez Konnect House ! Comment puis-je vous aider aujourd'hui ?"
+    "response": "Bienvenue chez KonnectHouse 🏡, votre service de recherche de maison ! que cherchez vous aujourd'hui ?"
   },
   {
     "trigger": ["je cherche une maison", "trouver une maison", "je veux louer", "je veux acheter une maison"],
