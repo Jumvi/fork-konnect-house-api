@@ -48,6 +48,12 @@ const userSchema = new mongoose.Schema({
         type: Date,
         default: Date.now,
     },
+
+    houseToPut: {
+        // Ajoutez ce champ
+        type: Object,
+        default: {},
+    },
     updatedAt: {
         type: Date,
         default: Date.now,
