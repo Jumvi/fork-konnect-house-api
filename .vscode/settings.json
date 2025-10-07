@@ -1,0 +1,5 @@
+{
+  "files.exclude": {
+    "**/secure/firebase-service-account.json": true
+  }
+}
